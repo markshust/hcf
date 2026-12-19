@@ -4,6 +4,8 @@ All notable changes to HCF are documented here. Format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-19
+
 ### Added
 - **Codex workers.** Set `"workerEngine": "codex"` in `.claude/hcf.json` and `plan-orchestrate` runs each TDD task with `codex exec`, on your ChatGPT plan, while planning and orchestration stay in Claude. Model (`gpt-6.2-sol`), effort (`medium`) and parallel workers (`4`) are configurable. Before a run starts, HCF checks that Codex is installed and logged in, and asks once per project whether to turn off Codex's sandbox, which blocks Docker, local ports and network access. The answer is personal: it is saved in `.claude/hcf.local.json`, kept out of git, and never applies to teammates. Codex workers never commit, whatever the project's `testing.md` says; the orchestrator does that at the end. A Codex login, model or usage-limit error stops the run without using up a task's retry. Running workers show in a row above the prompt and a live pane beside the chat (`/codex-workers`) with their progress, replies and commands; the pane closes when the run finishes. `hooks/codex-log.sh` follows a worker from another terminal, and `codex resume` reopens its session. With no new settings, nothing changes. See [README → Codex Workers](README.md#codex-workers).
 
@@ -148,7 +150,8 @@ Initial public release.
 - **GitHub issue linking** — `plan-create` captures issue references (`Closes #N`, `Relates to #N`) and `plan-orchestrate` includes them in PR bodies for auto-close on merge.
 - MIT license.
 
-[Unreleased]: https://github.com/markshust/hcf/compare/hcf--v2.5.0...HEAD
+[Unreleased]: https://github.com/markshust/hcf/compare/hcf--v2.6.0...HEAD
+[2.6.0]: https://github.com/markshust/hcf/compare/hcf--v2.5.0...hcf--v2.6.0
 [2.5.0]: https://github.com/markshust/hcf/compare/hcf--v2.4.0...hcf--v2.5.0
 [2.4.0]: https://github.com/markshust/hcf/compare/hcf--v2.3.1...hcf--v2.4.0
 [2.3.1]: https://github.com/markshust/hcf/compare/hcf--v2.3.0...hcf--v2.3.1
