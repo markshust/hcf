@@ -62,8 +62,12 @@ const refresh = async ($: EngineInterface): Promise<Worker[]> => {
   }
   await update($, view, () => ({ workers, now, shown: worker === undefined ? '' : idOf(worker), entries }))
 
-  if (workers.some(isRunning) && !(await read($, isOpened))) {
-    // Once per session: a pane the person closes stays closed.
+  if (workers.length === 0 && before.workers.length > 0) {
+    // The run is over. An unfinished plan is still listed, so its pane stays.
+    await update($, isOpened, () => false)
+    await $.ui.close({ id: PANE })
+  } else if (workers.some(isRunning) && !(await read($, isOpened))) {
+    // Once per run: a pane the person closes stays closed until the next one.
     await update($, isOpened, () => true)
     await $.ui.open({ id: PANE, title: TITLE })
   }
@@ -120,9 +124,21 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
+  // The watch may have stopped by the time the final tests and commit are done.
+  on('turn.complete', async ($, e, next) => {
+    if ((await read($, view)).workers.length > 0) {
+      await poll($)
+    }
+
+    return next(e)
+  })
+
   on('command.run', { command: 'codex-workers' }, async $ => {
-    watch($)
     await poll($)
+    if ((await read($, view)).workers.length === 0) {
+      return { text: 'No Codex workers are running.' }
+    }
+    watch($)
     await $.ui.open({ id: PANE, title: TITLE })
 
     return { text: 'Codex workers pane opened.' }

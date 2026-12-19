@@ -494,8 +494,9 @@ background shell command. HCF shows them itself: a row above the prompt sums up
 the run, and a pane beside the chat lists every task with its progress, and shows
 the selected worker's replies, commands and output as they happen. The pane opens
 by itself when the first worker starts, if the terminal is at least 144 columns
-wide. Open it at any time with **View** in the row, or `/codex-workers`. It only
-reads HCF's log files, so it uses no tokens.
+wide, and closes when the run finishes. If you close it, it stays closed for that
+run; reopen it with **View** in the row, or `/codex-workers`. It only reads HCF's
+log files, so it uses no tokens.
 
 To follow a worker from another terminal instead, give the viewer its task file:
 
