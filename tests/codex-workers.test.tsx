@@ -35,7 +35,7 @@ const LOG = [
 ].join('\n')
 
 // Stands for the engine beneath the mod. `state.status` is what the status script prints.
-const engine = (on: any, state: { status: string; opened: number; tails: number }): void => {
+const engine = (on: any, state: { status: string; opened: number; tails: number; closed?: number }): void => {
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('session.root', () => ({ value: '/p' }))
   on('command.register', () => ({ value: { command: 'codex-workers' } }))
@@ -44,6 +44,11 @@ const engine = (on: any, state: { status: string; opened: number; tails: number 
     state.opened += 1
     return { value: { isPlaced: true } }
   })
+  on('ui.close', () => {
+    state.closed = (state.closed ?? 0) + 1
+    return { value: undefined }
+  })
+  on('turn.complete', () => ({ text: 'Done' }))
   on('process.run', (_: unknown, e: any) => {
     const isTail = e.argv[0] === 'tail'
     if (isTail) state.tails += 1
@@ -159,4 +164,54 @@ test('pressing a worker shows that worker', async ($, on) => {
   await ui.press({ key: 'demo/002-second' })
   expect(await ui.find({ type: 'Text', text: 'demo/002-second' })).toBeDefined()
   await ui.unmount()
+})
+
+const LAUNCH = { tool: 'Bash', command: '"/x/hooks/codex-worker.sh" "/p/001-first.md"' } as const
+const BETWEEN = RUNNING.replace('running', 'completed')
+
+test('the pane closes when the run finishes, and opens again for the next one', async ($, on) => {
+  const state = { status: RUNNING, opened: 0, tails: 0, closed: 0 }
+  engine(on, state)
+  const clock = mock.clock(on, { now: 1_120_000 })
+  await $.session.start(start)
+  expect(state.opened).toBe(1)
+
+  state.status = BETWEEN // nothing running, but the plan has a task left
+  await clock.advance(10_000)
+  expect(state.closed).toBe(0)
+
+  state.status = ''
+  await clock.advance(10_000)
+  expect(state.closed).toBe(1)
+
+  state.status = RUNNING
+  await $.tool.call(LAUNCH)
+  await clock.advance(4_000)
+  expect(state.opened).toBe(2)
+})
+
+test('a run that finishes long after its last worker still closes the pane', async ($, on) => {
+  const state = { status: RUNNING, opened: 0, tails: 0, closed: 0 }
+  engine(on, state)
+  const clock = mock.clock(on, { now: 1_120_000 })
+  await $.session.start(start)
+  state.status = BETWEEN
+  await clock.advance(300_000) // the watch has given up by now
+  state.status = ''
+  await clock.advance(10_000)
+  expect(state.closed).toBe(0)
+  await $.turn.complete({ answer: 'Done', reason: 'answer' } as any)
+  expect(state.closed).toBe(1)
+})
+
+test('the command answers in words when there is nothing to show', async ($, on) => {
+  const state = { status: '', opened: 0, tails: 0 }
+  engine(on, state)
+  mock.clock(on, { now: 1_120_000 })
+  await $.session.start(start)
+  expect((await $.command.run({ command: 'codex-workers', args: '' } as any)).text).toBe('No Codex workers are running.')
+  expect(state.opened).toBe(0)
+  state.status = RUNNING
+  await $.command.run({ command: 'codex-workers', args: '' } as any)
+  expect(state.opened).toBeGreaterThan(0)
 })
