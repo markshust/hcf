@@ -114,6 +114,9 @@ Session persistence is native to Claude Code — no plugin required. Auto-compac
 
 After completion, you'll be prompted to push the branch and create a PR (never done without your permission).
 
+Tasks run on Claude subagents by default. To run them on your ChatGPT plan
+instead, see [Codex Workers](#codex-workers).
+
 ## How It Works
 
 ### Four Phases
@@ -463,16 +466,35 @@ Install Codex, run `codex login`, then add to `.claude/hcf.json`:
 | `workerEffort` | `"medium"` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` |
 | `workerMaxParallel` | `4` | a whole number from 1 |
 
-To use Codex in all your projects, put the same keys in `~/.claude/hcf.json`. A
-project's own `.claude/hcf.json` wins, key by key, so one project can change just
-its model, or opt out with `"workerEngine": "claude"`. `plansDir` is read only
-from the project.
+`workerModel`, `workerEffort` and `workerMaxParallel` apply only to Codex workers.
 
-The last three apply only to Codex workers. These settings cover the TDD workers
-and nothing else. An invalid or misspelled setting stops
-the run. So does a missing or logged-out Codex: HCF checks before it starts and
-never switches to Claude workers on its own. If Codex hits a usage limit mid-run,
-the run stops without using up a retry; run the plan again to resume.
+An invalid or misspelled setting stops the run. So does a missing or logged-out
+Codex: HCF checks before it starts and never switches to Claude workers on its
+own. If Codex hits a usage limit mid-run, the run stops without using up a retry;
+run the plan again to resume.
+
+#### Use Codex in every project
+
+Put the same settings in `~/.claude/hcf.json`:
+
+```json
+{
+  "workerEngine": "codex"
+}
+```
+
+A project's own `.claude/hcf.json` wins, one key at a time, so a project can
+change just its model and keep the rest. `plansDir` is read only from the project.
+
+#### Keep one project on Claude workers
+
+If Codex is your global default, add this to that project's `.claude/hcf.json`:
+
+```json
+{
+  "workerEngine": "claude"
+}
+```
 
 #### Sandbox
 
@@ -489,8 +511,12 @@ it off for the project and saves your answer in `.claude/hcf.local.json`:
 That file is yours alone. HCF keeps it out of git through `.git/info/exclude`, so
 each teammate is asked separately, and refuses `workerSandbox` in the shared
 `hcf.json`, including `~/.claude/hcf.json`: each project is asked once. Worktrees
-use the main checkout's answer. Set it to
-`"workspace-write"` to turn the sandbox back on.
+use the main checkout's answer. Set it to `"workspace-write"` to turn the sandbox
+back on.
+
+If nobody is there to answer, as in a headless run, the sandbox stays on and
+nothing is saved. Answer the question once before running a project's plans
+unattended.
 
 `"danger-full-access"` removes the sandbox entirely: workers can read, change and
 run anything your user account can.
