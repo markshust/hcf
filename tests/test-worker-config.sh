@@ -6,12 +6,15 @@
 WTMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/hcf-worker.XXXXXX")" && pwd -P)"
 WRESOLVE="$REPO_ROOT/hooks/resolve-worker.sh"
 WPREFLIGHT="$REPO_ROOT/hooks/codex-preflight.sh"
+# Every run gets its own HOME: the developer's real ~/.claude/hcf.json must not
+# leak into the tests.
+WHOME="$WTMP/home"; WGLOBAL="$WHOME/.claude/hcf.json"; mkdir -p "$WHOME/.claude"
 WPROJ="$WTMP/my project"; mkdir -p "$WPROJ/.claude" "$WPROJ/sub"
 
 # worker_config <json>: resolve with that hcf.json; sets $out, $err and $code.
 worker_config() {
   printf '%s' "$1" > "$WPROJ/.claude/hcf.json"
-  out="$(CLAUDE_PROJECT_DIR="$WPROJ" "$WRESOLVE" 2>"$WTMP/err")"; code=$?
+  out="$(HOME="$WHOME" CLAUDE_PROJECT_DIR="$WPROJ" "$WRESOLVE" 2>"$WTMP/err")"; code=$?
   err="$(cat "$WTMP/err")"
 }
 
@@ -21,7 +24,7 @@ effort=medium
 maxParallel=4
 sandbox=unset"
 
-out="$(CLAUDE_PROJECT_DIR="$WPROJ" "$WRESOLVE" 2>&1)"; code=$?
+out="$(HOME="$WHOME" CLAUDE_PROJECT_DIR="$WPROJ" "$WRESOLVE" 2>&1)"; code=$?
 assert_exit "it resolves worker settings with no hcf.json" 0 "$code"
 assert_eq "it defaults to Claude workers" "$WDEFAULTS" "$out"
 
@@ -44,7 +47,7 @@ assert_eq "it reads every worker key" "$WALL" "$out"
 worker_config '{"workerEngine":"codex","workerModel":"gpt-6-luna","workerEffort":"high","workerMaxParallel":2}'
 assert_eq "it reads minified JSON" "$WALL" "$out"
 
-out="$(cd "$WPROJ/sub" && env -u CLAUDE_PROJECT_DIR "$WRESOLVE" 2>/dev/null)"
+out="$(cd "$WPROJ/sub" && env -u CLAUDE_PROJECT_DIR HOME="$WHOME" "$WRESOLVE" 2>/dev/null)"
 assert_eq "it resolves the same settings from a subdirectory" "$WALL" "$out"
 
 # A present but unusable value must never become the default.
@@ -66,6 +69,40 @@ worker_refuses "a sandbox setting in the shared file" '{"workerSandbox":"danger-
 worker_refuses "an unquoted string value" '{"workerEngine":codex}' workerEngine
 worker_refuses "a misspelled worker key" '{"workerModle":"gpt-6-luna"}' workerModle
 
+# --- ~/.claude/hcf.json: the user's own defaults ------------------------------
+
+echo '{"workerEngine":"codex","workerEffort":"high","workerMaxParallel":2}' > "$WGLOBAL"
+rm -f "$WPROJ/.claude/hcf.json"
+out="$(HOME="$WHOME" CLAUDE_PROJECT_DIR="$WPROJ" "$WRESOLVE" 2>&1)"
+assert_eq "global settings apply to a project with no hcf.json" "engine=codex
+model=gpt-6.2-sol
+effort=high
+maxParallel=2
+sandbox=unset" "$out"
+
+worker_config '{"workerModel":"gpt-6-luna","workerMaxParallel":8}'
+assert_eq "a project overrides global settings key by key" "engine=codex
+model=gpt-6-luna
+effort=high
+maxParallel=8
+sandbox=unset" "$out"
+
+worker_config '{"workerEngine":"claude"}'
+assert_contains "a project can opt back out to Claude workers" "$out" "engine=claude"
+
+echo '{"workerEngine":"codex","workerEffort":"extreme"}' > "$WGLOBAL"
+worker_config '{}'
+assert_exit "it refuses an invalid global value" 1 "$code"
+assert_contains "it names the global file when refusing its value" "$err" "$WGLOBAL"
+worker_config '{"workerEffort":"low"}'
+assert_exit "a project value hides an invalid global one" 0 "$code"
+
+echo '{"workerSandbox":"danger-full-access"}' > "$WGLOBAL"
+worker_config '{"workerEngine":"codex"}'
+assert_exit "it refuses a global sandbox setting" 1 "$code"
+assert_contains "it names the global file when refusing the sandbox" "$err" "$WGLOBAL"
+rm -f "$WGLOBAL"
+
 # --- the sandbox answer: personal, never committed ----------------------------
 
 WREPO="$WTMP/team repo"; mkdir -p "$WREPO/.claude"
@@ -78,7 +115,7 @@ echo '{"workerEngine":"codex"}' > "$WREPO/.claude/hcf.json"
 # sandbox <project> [args]: sets $out (both streams) and $code.
 sandbox() {
   local p="$1"; shift
-  out="$(CLAUDE_PROJECT_DIR="$p" "$WRESOLVE" "$@" 2>&1)"; code=$?
+  out="$(HOME="$WHOME" CLAUDE_PROJECT_DIR="$p" "$WRESOLVE" "$@" 2>&1)"; code=$?
 }
 
 sandbox "$WREPO" --set-sandbox sometimes
@@ -141,7 +178,7 @@ chmod +x "$WBIN/codex"
 preflight() {
   printf '%s' "$1" > "$WPROJ/.claude/hcf.json"
   : > "$WTMP/calls"
-  out="$(CLAUDE_PROJECT_DIR="$WPROJ" PATH="$2" FAKE_LOGIN="$3" FAKE_CALLS="$WTMP/calls" \
+  out="$(HOME="$WHOME" CLAUDE_PROJECT_DIR="$WPROJ" PATH="$2" FAKE_LOGIN="$3" FAKE_CALLS="$WTMP/calls" \
     "$WPREFLIGHT" 2>"$WTMP/err")"; code=$?
   err="$(cat "$WTMP/err")"
 }

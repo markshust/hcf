@@ -18,13 +18,13 @@ case "$settings" in
 esac
 
 if ! command -v codex >/dev/null 2>&1; then
-  printf 'codex-preflight: error: this project uses Codex workers, but the Codex CLI is not installed\n' >&2
-  printf 'codex-preflight: error:   install it (https://developers.openai.com/codex/cli), or remove workerEngine from .claude/hcf.json\n' >&2
+  printf 'codex-preflight: error: HCF is set to use Codex workers, but the Codex CLI is not installed\n' >&2
+  printf 'codex-preflight: error:   install it (https://developers.openai.com/codex/cli), or set "workerEngine": "claude" in .claude/hcf.json\n' >&2
   exit 1
 fi
 
 if ! login="$(codex login status 2>&1)"; then
-  printf 'codex-preflight: error: this project uses Codex workers, but Codex is not logged in\n' >&2
+  printf 'codex-preflight: error: HCF is set to use Codex workers, but Codex is not logged in\n' >&2
   printf 'codex-preflight: error:   run: codex login\n' >&2
   exit 1
 fi

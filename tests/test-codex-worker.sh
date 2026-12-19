@@ -41,7 +41,7 @@ chmod +x "$CBIN/codex"
 
 # worker <mode> <final message>: sets $out (both streams) and $code.
 worker() {
-  out="$(CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" FAKE_DIR="$CTMP" \
+  out="$(HOME="$CTMP" CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" FAKE_DIR="$CTMP" \
     FAKE_MODE="$1" FAKE_RESULT="$2" "$CWORKER" "$CTASK" 2>&1)"; code=$?
 }
 
@@ -92,7 +92,7 @@ printf -- '---\nname: tdd-worker\n---\nLOCAL-WORKER-RULES\n' > "$CPROJ/.claude/a
 worker ok "TASK_COMPLETE"
 assert_contains "a project's own tdd-worker overrides the plugin's" "$(cat "$CTMP/stdin")" "LOCAL-WORKER-RULES"
 
-out="$(CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" "$CWORKER" "$CPLAN/nope.md" 2>&1)"; code=$?
+out="$(HOME="$CTMP" CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" "$CWORKER" "$CPLAN/nope.md" 2>&1)"; code=$?
 assert_exit "it refuses a missing task file" 2 "$code"
 
 mv "$CPROJ/.claude/testing.md" "$CPROJ/.claude/testing.off"
@@ -102,7 +102,7 @@ mv "$CPROJ/.claude/testing.off" "$CPROJ/.claude/testing.md"
 
 # A worker left over from an interrupted run must not be doubled up.
 rm -f "$CTMP/pid"
-CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" FAKE_DIR="$CTMP" FAKE_MODE=slow \
+HOME="$CTMP" CLAUDE_PROJECT_DIR="$CPROJ" PATH="$CBIN:$PATH" FAKE_DIR="$CTMP" FAKE_MODE=slow \
   "$CWORKER" "$CTASK" > /dev/null 2>&1 &
 cpid=$!
 i=0; while [ ! -s "$CTMP/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
