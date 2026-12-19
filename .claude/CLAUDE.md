@@ -2,7 +2,8 @@
 
 A Claude Code plugin for autonomous development orchestration with parallel TDD
 execution. This repo *is* the plugin — it contains no application code, only
-markdown (skills, agents, docs) and bash (hooks, tests).
+markdown (skills, agents, docs), bash (hooks, tests) and one small TypeScript
+hooks module (`hooks/codex-workers.tsx`, the Codex workers pane).
 
 This file is HCF's own project config. It is **not** the template shipped to
 users — that lives inline in `skills/project-setup/SKILL.md`, and editing this
