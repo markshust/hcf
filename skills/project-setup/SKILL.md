@@ -149,7 +149,6 @@ Each task follows strict Red → Green → Refactor:
 2. Write minimum code to pass
 3. Refactor while tests stay green
 4. Repeat for next requirement
-5. Commit when task complete
 
 ## Commands
 \`\`\`bash

@@ -8,7 +8,8 @@
 #   workerEffort       low|medium|high|xhigh|max       (default medium)
 #   workerMaxParallel  Codex workers at once, from 1   (default 4)
 #
-# and one personal key from .claude/hcf.local.json:
+# The same keys in ~/.claude/hcf.json set the user's defaults for all projects.
+# Then one personal key from .claude/hcf.local.json:
 #
 #   workerSandbox      workspace-write | danger-full-access
 #
@@ -49,6 +50,17 @@ fi
 personal="$main/.claude/hcf.local.json"
 
 config="$shared"
+
+# The user's defaults for every project. A project's own value wins, key by key.
+global="$HOME/.claude/hcf.json"
+
+# Points $config at the file that sets a key: the project's, else the user's.
+choose() { # <key>
+  config="$shared"
+  grep -q "\"$1\"" "$shared" 2>/dev/null && return 0
+  grep -q "\"$1\"" "$global" 2>/dev/null && config="$global"
+  return 0
+}
 
 fail() { # <key> <expectation>
   printf 'resolve-worker: error: %s in '\''%s'\'' must be %s\n' "$1" "$config" "$2" >&2
@@ -115,21 +127,23 @@ check_keys() { # <file> <space-separated allowed keys>
   done
 }
 check_keys "$shared" "workerEngine workerModel workerEffort workerMaxParallel"
+check_keys "$global" "workerEngine workerModel workerEffort workerMaxParallel"
 check_keys "$personal" "workerSandbox"
 
 want='"claude" or "codex"'
-read_string workerEngine claude "$want"; engine="$value"
+choose workerEngine; read_string workerEngine claude "$want"; engine="$value"
 case "$engine" in claude|codex) ;; *) fail workerEngine "$want" ;; esac
 
 want='a model name such as "gpt-6.2-sol"'
-read_string workerModel gpt-6.2-sol "$want"; model="$value"
+choose workerModel; read_string workerModel gpt-6.2-sol "$want"; model="$value"
 case "$model" in -*|*[!A-Za-z0-9._-]*) fail workerModel "$want" ;; esac
 
 want='"low", "medium", "high", "xhigh" or "max"'
-read_string workerEffort medium "$want"; effort="$value"
+choose workerEffort; read_string workerEffort medium "$want"; effort="$value"
 case "$effort" in low|medium|high|xhigh|max) ;; *) fail workerEffort "$want" ;; esac
 
 max_parallel=4
+choose workerMaxParallel
 if grep -q '"workerMaxParallel"' "$config" 2>/dev/null; then
   max_parallel="$(raw_value workerMaxParallel)"
   case "$max_parallel" in

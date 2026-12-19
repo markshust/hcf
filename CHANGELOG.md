@@ -4,6 +4,12 @@ All notable changes to HCF are documented here. Format follows [Keep a Changelog
 
 ## [Unreleased]
 
+### Added
+- **Global worker settings.** `workerEngine`, `workerModel`, `workerEffort` and `workerMaxParallel` can now be set in `~/.claude/hcf.json` for all your projects. A project's own `.claude/hcf.json` wins, key by key, and can opt out with `"workerEngine": "claude"`. The sandbox answer stays per project: `workerSandbox` is refused in the global file, so turning it off never applies to a repository you haven't been asked about.
+
+### Fixed
+- **TDD workers no longer commit mid-run.** The `testing.md` that `/hcf:project-setup` generates ended its TDD steps with "Commit when task complete", and a worker could follow it, committing unchecked work and plan files before the final test run. The line is gone from the template, and `tdd-worker` is now told never to commit whatever the project's configuration says, so existing projects need no edits.
+
 ## [2.6.0] — 2026-12-19
 
 ### Added

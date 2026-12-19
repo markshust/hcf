@@ -71,6 +71,7 @@ If no `## Task File Path` heading is present (direct or manual invocation), loca
 - Follow the code standards provided in your prompt strictly
 - Use existing patterns from the codebase
 - Write code for production - tests adapt to code, not the other way around
+- Never commit, stage, stash, switch branches or change git history, even if the project configuration says to commit. Other workers share this working tree, and the orchestrator commits once everything passes
 
 ## Output Format
 

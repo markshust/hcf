@@ -271,7 +271,9 @@ Each task follows strict Red → Green → Refactor:
 2. Write minimum code to pass
 3. Refactor while tests stay green
 4. Repeat for next requirement
-5. Commit when task complete
+
+Workers never commit. The orchestrator commits once, after the full test suite
+passes.
 
 ## Reference
 
@@ -461,6 +463,11 @@ Install Codex, run `codex login`, then add to `.claude/hcf.json`:
 | `workerEffort` | `"medium"` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` |
 | `workerMaxParallel` | `4` | a whole number from 1 |
 
+To use Codex in all your projects, put the same keys in `~/.claude/hcf.json`. A
+project's own `.claude/hcf.json` wins, key by key, so one project can change just
+its model, or opt out with `"workerEngine": "claude"`. `plansDir` is read only
+from the project.
+
 The last three apply only to Codex workers. These settings cover the TDD workers
 and nothing else. An invalid or misspelled setting stops
 the run. So does a missing or logged-out Codex: HCF checks before it starts and
@@ -481,7 +488,8 @@ it off for the project and saves your answer in `.claude/hcf.local.json`:
 
 That file is yours alone. HCF keeps it out of git through `.git/info/exclude`, so
 each teammate is asked separately, and refuses `workerSandbox` in the shared
-`hcf.json`. Worktrees use the main checkout's answer. Set it to
+`hcf.json`, including `~/.claude/hcf.json`: each project is asked once. Worktrees
+use the main checkout's answer. Set it to
 `"workspace-write"` to turn the sandbox back on.
 
 `"danger-full-access"` removes the sandbox entirely: workers can read, change and
