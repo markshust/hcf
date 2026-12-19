@@ -4,6 +4,8 @@ All notable changes to HCF are documented here. Format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [2.7.0] — 2026-12-19
+
 ### Added
 - **Global worker settings.** `workerEngine`, `workerModel`, `workerEffort` and `workerMaxParallel` can now be set in `~/.claude/hcf.json` for all your projects. A project's own `.claude/hcf.json` wins, key by key, and can opt out with `"workerEngine": "claude"`. The sandbox answer stays per project: `workerSandbox` is refused in the global file, so turning it off never applies to a repository you haven't been asked about.
 
@@ -156,7 +158,8 @@ Initial public release.
 - **GitHub issue linking** — `plan-create` captures issue references (`Closes #N`, `Relates to #N`) and `plan-orchestrate` includes them in PR bodies for auto-close on merge.
 - MIT license.
 
-[Unreleased]: https://github.com/markshust/hcf/compare/hcf--v2.6.0...HEAD
+[Unreleased]: https://github.com/markshust/hcf/compare/hcf--v2.7.0...HEAD
+[2.7.0]: https://github.com/markshust/hcf/compare/hcf--v2.6.0...hcf--v2.7.0
 [2.6.0]: https://github.com/markshust/hcf/compare/hcf--v2.5.0...hcf--v2.6.0
 [2.5.0]: https://github.com/markshust/hcf/compare/hcf--v2.4.0...hcf--v2.5.0
 [2.4.0]: https://github.com/markshust/hcf/compare/hcf--v2.3.1...hcf--v2.4.0
