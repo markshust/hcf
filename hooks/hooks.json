@@ -1,5 +1,8 @@
 {
-  "description": "HCF lifecycle hooks. Detects a legacy .claude/pipeline.md and blocks the planning workflow (plan-create / plan-orchestrate) until it is migrated with /hcf:project-update. Also shows a one-time tip about /hcf:statusline.",
+  "description": "HCF lifecycle hooks. Detects a legacy .claude/pipeline.md and blocks the planning workflow (plan-create / plan-orchestrate) until it is migrated with /hcf:project-update. Also shows a one-time tip about /hcf:statusline. The hooks module shows running Codex workers in a pane.",
+  "modules": [
+    "./codex-workers.tsx"
+  ],
   "hooks": {
     "SessionStart": [
       {

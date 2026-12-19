@@ -118,7 +118,7 @@ If the file exists, run the resolver and let it do the judging rather than re-de
 - **Exit 0** — the plans directory is valid. Record ✓ with the resolved path.
 - **Non-zero** — surface the script's stderr verbatim as a ⚠. It already names the offending value and the fix (absolute path, `..` segment, or an empty value). Do not paraphrase it, and do not attempt a repair: the correct value is the user's to choose.
 
-Then two checks the resolver cannot make, because both are about the project rather than the config:
+Then three more checks. The first two are about the project rather than the config, so the resolver cannot make them:
 
 **Check A: the directory exists.** If resolution succeeded but the resolved directory does not exist, add:
 > ⚠ `.claude/hcf.json` — `plansDir` resolves to "{path}", which does not exist. Create it, or correct the value.
@@ -126,7 +126,10 @@ Then two checks the resolver cannot make, because both are about the project rat
 **Check B: plans left behind by a move.** If resolution succeeded and the resolved directory is *not* `.claude/plans`, check whether `.claude/plans` still contains subdirectories. If it does, add:
 > ⚠ `.claude/hcf.json` — `plansDir` points at "{path}" but `.claude/plans` still contains plan folders. HCF does not migrate them; move them, or delete them if they are finished.
 
-All three findings use ⚠: none is auto-fixable, and each needs a decision only the user can make.
+**Check C: worker settings.** Run `"{skill-base-dir}/../../hooks/resolve-worker.sh"`. If it exits non-zero, add its stderr message:
+> ⚠ `.claude/hcf.json` — {message}
+
+All these findings use ⚠: none is auto-fixable, and each needs a decision only the user can make.
 
 ### Step 5: Report and Confirm
 

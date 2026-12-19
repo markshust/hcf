@@ -22,6 +22,7 @@ Autonomous development plugin for Claude Code. Define requirements with a PM, th
 - [Architecture](#architecture)
 - [Advanced Configuration](#advanced-configuration)
   - [Plans Directory](#plans-directory)
+  - [Codex Workers](#codex-workers)
 - [Design Principles](#design-principles)
 - [Development](#development)
   - [Local Testing](#local-testing)
@@ -347,6 +348,13 @@ hcf/
 │   ├── detect-legacy-pipeline.sh # SessionStart warning for a legacy pipeline.md
 │   ├── gate-skill.sh         # PreToolUse gate on the planning skills
 │   ├── gate-command.sh       # UserPromptExpansion gate on the planning skills
+│   ├── resolve-worker.sh     # Worker engine settings from .claude/hcf.json
+│   ├── codex-preflight.sh    # Checks Codex is installed and logged in
+│   ├── codex-worker.sh       # Runs one task with codex exec
+│   ├── codex-log.sh          # Follow or read a Codex worker's log
+│   ├── codex-status.sh       # Lists Codex workers for the pane
+│   ├── codex-workers.tsx     # Hooks module: the Codex workers row and pane
+│   ├── codex-log-entries.ts  # Its pure helpers
 │   ├── pipeline-status.sh    # Shared helper sourced by the gates
 │   ├── statusline-progress.sh # "Plan: N%" statusline segment
 │   ├── statusline-shim.sh    # Stable ~/.claude entry point for it
@@ -367,6 +375,7 @@ hcf/
 │   ├── run-tests.sh          # Test suite entry point (no dependencies)
 │   ├── lib.sh                # Assertions and fixture helpers
 │   ├── test-*.sh             # Suites, auto-discovered by run-tests.sh
+│   ├── *.test.tsx            # Hooks module tests: claude plugin test .
 │   └── fixtures/             # Agent files exercising parser edge cases
 ├── .claude/
 │   └── CLAUDE.md             # HCF's own project config (not shipped to users)
@@ -430,6 +439,79 @@ To see what a project resolves to:
 ```bash
 $(claude plugin path hcf)/hooks/resolve-plans-dir.sh
 ```
+
+### Codex Workers
+
+By default, tasks are implemented by Claude subagents. A project can hand them to
+the [Codex CLI](https://developers.openai.com/codex/cli) instead, which uses your
+ChatGPT plan. Planning, orchestration and hook agents stay in Claude.
+
+Install Codex, run `codex login`, then add to `.claude/hcf.json`:
+
+```json
+{
+  "workerEngine": "codex"
+}
+```
+
+| Key | Default | Values |
+|-----|---------|--------|
+| `workerEngine` | `"claude"` | `"claude"`, `"codex"` |
+| `workerModel` | `"gpt-6.2-sol"` | any model your Codex login can use |
+| `workerEffort` | `"medium"` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` |
+| `workerMaxParallel` | `4` | a whole number from 1 |
+
+The last three apply only to Codex workers. These settings cover the TDD workers
+and nothing else. An invalid or misspelled setting stops
+the run. So does a missing or logged-out Codex: HCF checks before it starts and
+never switches to Claude workers on its own. If Codex hits a usage limit mid-run,
+the run stops without using up a retry; run the plan again to resume.
+
+#### Sandbox
+
+Codex runs workers in a sandbox that blocks Docker, local ports and network
+access, so tests that need any of those fail. The first run asks whether to turn
+it off for the project and saves your answer in `.claude/hcf.local.json`:
+
+```json
+{
+  "workerSandbox": "danger-full-access"
+}
+```
+
+That file is yours alone. HCF keeps it out of git through `.git/info/exclude`, so
+each teammate is asked separately, and refuses `workerSandbox` in the shared
+`hcf.json`. Worktrees use the main checkout's answer. Set it to
+`"workspace-write"` to turn the sandbox back on.
+
+`"danger-full-access"` removes the sandbox entirely: workers can read, change and
+run anything your user account can.
+
+#### Watching a worker
+
+Codex workers don't appear as Claude subagents, because Claude Code only sees a
+background shell command. HCF shows them itself: a row above the prompt sums up
+the run, and a pane beside the chat lists every task with its progress, and shows
+the selected worker's replies, commands and output as they happen. The pane opens
+by itself when the first worker starts, if the terminal is at least 144 columns
+wide. Open it at any time with **View** in the row, or `/codex-workers`. It only
+reads HCF's log files, so it uses no tokens.
+
+To follow a worker from another terminal instead, give the viewer its task file:
+
+```bash
+$(claude plugin path hcf)/hooks/codex-log.sh -f .claude/plans/my-plan/001-task.md
+```
+
+Leave out `-f` to read a finished one. Install `jq` for readable output. To reopen
+the full conversation in Codex, and continue it if you like, use the session id
+from the run or the top of the log:
+
+```bash
+codex resume <session-id>
+```
+
+Each attempt's prompt and log are kept in `.codex-runs/` inside the plan folder.
 
 ## Design Principles
 

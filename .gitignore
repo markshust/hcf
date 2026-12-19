@@ -32,3 +32,7 @@ tests/.tmp/
 *.orig
 *.rej
 *.bak
+
+# Written by Claude Code when it hot-reloads this folder
+.claude-plugin/types/
+/tsconfig.json

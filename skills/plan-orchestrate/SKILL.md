@@ -53,6 +53,39 @@ If the current branch is not `feature/{plan-name}`:
 - Ask the user if they'd like to check out `feature/{plan-name}`
 - Do NOT proceed until on the correct branch
 
+5. The project's workers must be able to run
+
+```bash
+"{skill-base-dir}/../../hooks/codex-preflight.sh"
+```
+
+- **Exit 0, no output** → Claude workers, the default. Say nothing about it.
+- **Exit 0 with settings** → Codex workers. Keep the printed values for the
+  whole run, settle [the sandbox question](#codex-the-sandbox-question) now, and
+  launch workers as described in [Codex workers](#codex-workers).
+- **Non-zero exit** → surface stderr verbatim and stop. Never switch to Claude
+  workers instead: the user chose which subscription pays for this work.
+
+### Codex: the sandbox question
+
+Settle this before any plan status changes.
+
+- `sandbox=unset` → ask the user with AskUserQuestion. Say that Codex's sandbox
+  is on and blocks Docker, local ports and network access, so tests that need
+  any of those will fail; and that turning it off gives workers full access to
+  this machine. Options: turn it off for this project, or keep it on. Save the
+  answer with the script, never by editing a file:
+  `"{skill-base-dir}/../../hooks/resolve-worker.sh" --set-sandbox danger-full-access`
+  (off) or `--set-sandbox workspace-write` (on). It is this user's own answer,
+  stored in `.claude/hcf.local.json`, which the script keeps out of git.
+- `sandbox=workspace-write` → already answered, so do not ask. Print:
+  `Codex sandbox: on (no Docker, local ports or network). To turn it off, set "workerSandbox": "danger-full-access" in .claude/hcf.local.json.`
+- `sandbox=danger-full-access` → already answered. Say nothing.
+
+If nobody can answer (a headless run), save nothing, keep the sandbox
+on and print that same line. **Never turn the sandbox off without an explicit
+answer from the user.**
+
 ## Project Configuration
 
 <testing>
@@ -412,7 +445,8 @@ also what makes drift (exit 4) surface promptly rather than at the end.
 **Mark the batch.** Set each task's status to `in_progress` in its task file and
 in the task table in `_plan.md`, and add it to the running set.
 
-**Launch.** Spawn one `tdd-worker` per task as a **background** subagent, all in
+**Launch.** With Codex workers, follow [Codex workers](#codex-workers) instead
+of the rest of this step. Otherwise, spawn one `tdd-worker` per task as a **background** subagent, all in
 a single message, and do **not** wait for them here:
 
 ```
@@ -457,6 +491,44 @@ Batch {B} launched: tasks {list} (running {len(running)})
 The tdd-worker agent already has all TDD methodology and rules. The prompt needs the project-specific configuration and task details since subagents do not inherit CLAUDE.md context.
 
 Pass the **concrete** path under `## Task File Path`, not the literal `$PLANS_DIR` — the worker marks checkboxes and appends implementation notes there, and it must never read `.claude/hcf.json` or assume a default to find it. One resolver runs in this skill; every subagent is handed a finished path.
+
+### Codex workers
+
+Only when preflight reported `engine=codex`. Everything else in Steps 3 to 8
+applies unchanged, including the `pre-batch` and `post-batch` hooks. Hook agents
+are always Claude subagents.
+
+**Launch.** Instead of spawning a `tdd-worker` subagent, start one background
+Bash call (`run_in_background: true`) per task, all in a single message:
+
+```bash
+"{skill-base-dir}/../../hooks/codex-worker.sh" "$PLANS_DIR/{plan-name}/{task-file}.md"
+```
+
+The script builds the whole worker prompt from the project's files, so pass
+nothing else. Never call `codex` directly.
+
+**Capacity.** At most `maxParallel` workers run at once. Put only as many ready
+tasks in the batch as there are free slots; the rest stay `pending` and launch
+as workers finish. With no free slot, go to Step 6.
+
+After the first batch launches, tell the user once how to watch a worker:
+
+```
+Watch a Codex worker: "{absolute path of hooks}/codex-log.sh" -f "{task file}"
+```
+
+**Collect.** The harness notifies you as each background call exits. Read its
+output (`session:`, `log:` and `status:` lines) and act on the exit code:
+
+| Exit | Meaning | Action |
+|------|---------|--------|
+| 0 | `TASK_COMPLETE` | Step 6, **On TASK_COMPLETE**. If a requirement is still unchecked, treat it as TASK_FAILED |
+| 1 | `TASK_FAILED` | Step 6, **On TASK_FAILED** |
+| 2 | Codex could not run (login, model, usage limit, network) | Not the task's failure: set it back to `pending`, do **not** increment its retry count, surface the `status:` line, and follow [Stopping mid-run](#stopping-mid-run) |
+| 3 | A worker from an earlier session still has this task | Set it back to `pending` without a retry, report the pid to the user, and follow [Stopping mid-run](#stopping-mid-run) |
+
+In Step 7's line for the task, add `(codex resume {session})`.
 
 ### Step 6: Collect One Result
 
