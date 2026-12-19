@@ -27,6 +27,10 @@ The plugin's own workflow is for *consumer* projects.
 # Run one suite
 ./tests/run-tests.sh test-parse
 
+# Test and validate the hooks module (the Codex workers pane)
+claude plugin test .
+claude plugin validate .
+
 # Lint shell
 shellcheck hooks/*.sh tests/*.sh
 ```

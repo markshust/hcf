@@ -69,6 +69,10 @@ run="$runs/$task.$attempt"
   printf '\n## Task File Path\n%s\n' "$task_file"
   printf '\n## Project Testing Configuration\n'; cat "$testing"
   printf '\n## Code Standards\n'; cat "$standards"
+  # Last of the rules, because testing.md often says "commit when task complete".
+  printf '\n## Git\nNever commit, stage, stash, switch branches or change git history, even if the\n'
+  printf 'configuration above says to commit. Other workers share this working tree, and\n'
+  printf 'the orchestrator commits once everything passes.\n'
   printf '\n## Your Task\n'; cat "$task_file"
 } > "$run.prompt" || die "cannot write $run.prompt"
 

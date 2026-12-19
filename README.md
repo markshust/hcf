@@ -352,6 +352,9 @@ hcf/
 │   ├── codex-preflight.sh    # Checks Codex is installed and logged in
 │   ├── codex-worker.sh       # Runs one task with codex exec
 │   ├── codex-log.sh          # Follow or read a Codex worker's log
+│   ├── codex-status.sh       # Lists Codex workers for the pane
+│   ├── codex-workers.tsx     # Hooks module: the Codex workers row and pane
+│   ├── codex-log-entries.ts  # Its pure helpers
 │   ├── pipeline-status.sh    # Shared helper sourced by the gates
 │   ├── statusline-progress.sh # "Plan: N%" statusline segment
 │   ├── statusline-shim.sh    # Stable ~/.claude entry point for it
@@ -372,6 +375,7 @@ hcf/
 │   ├── run-tests.sh          # Test suite entry point (no dependencies)
 │   ├── lib.sh                # Assertions and fixture helpers
 │   ├── test-*.sh             # Suites, auto-discovered by run-tests.sh
+│   ├── *.test.tsx            # Hooks module tests: claude plugin test .
 │   └── fixtures/             # Agent files exercising parser edge cases
 ├── .claude/
 │   └── CLAUDE.md             # HCF's own project config (not shipped to users)
@@ -485,8 +489,15 @@ run anything your user account can.
 
 #### Watching a worker
 
-Codex workers don't appear as Claude subagents. Follow one from another terminal,
-giving it the task file:
+Codex workers don't appear as Claude subagents, because Claude Code only sees a
+background shell command. HCF shows them itself: a row above the prompt sums up
+the run, and a pane beside the chat lists every task with its progress, and shows
+the selected worker's replies, commands and output as they happen. The pane opens
+by itself when the first worker starts, if the terminal is at least 144 columns
+wide. Open it at any time with **View** in the row, or `/codex-workers`. It only
+reads HCF's log files, so it uses no tokens.
+
+To follow a worker from another terminal instead, give the viewer its task file:
 
 ```bash
 $(claude plugin path hcf)/hooks/codex-log.sh -f .claude/plans/my-plan/001-task.md

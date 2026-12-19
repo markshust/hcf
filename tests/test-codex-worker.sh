@@ -62,6 +62,7 @@ assert_contains "the prompt holds the TDD rules" "$prompt" "TDD Process (STRICT)
 assert_not_contains "the prompt leaves out agent frontmatter" "$prompt" "tools: Read"
 assert_contains "the prompt holds the testing config" "$prompt" "TESTING-RULES"
 assert_contains "the prompt holds the code standards" "$prompt" "CODE-RULES"
+assert_contains "the prompt forbids commits, whatever testing.md says" "$prompt" "Never commit"
 assert_contains "the prompt holds the task file path" "$prompt" "$CTASK"
 assert_contains "the prompt holds the task verbatim" "$prompt" '`it costs $5 "quoted"`'
 

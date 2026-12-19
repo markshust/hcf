@@ -10,5 +10,6 @@
   "homepage": "https://github.com/markshust/hcf",
   "repository": "https://github.com/markshust/hcf",
   "license": "MIT",
+  "types": "./types/index.d.ts",
   "keywords": ["tdd", "autonomous", "orchestration", "planning", "agents"]
 }
