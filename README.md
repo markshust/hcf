@@ -7,6 +7,7 @@ Autonomous development plugin for Claude Code. Define requirements with a PM, th
 - [Overview](#overview)
 - [Getting Started](#getting-started)
   - [Installation](#installation)
+  - [Updating](#updating)
   - [Quick Start](#quick-start)
 - [How It Works](#how-it-works)
   - [Four Phases](#four-phases)
@@ -61,6 +62,15 @@ Optionally, show the running plan's progress in your statusline:
 
 It shows `Context: 15% · Plan: 60%`, with `Plan` colored red to green and moving as TDD workers tick off requirements. An existing statusline is kept, with the plan placed right after its `Context: N%` (or at the end of the line if it has none). `Plan` only appears while a plan is running.
 
+### Updating
+
+```bash
+claude plugin marketplace update hcf
+claude plugin update hcf@hcf
+```
+
+Then restart Claude Code. See the [changelog](CHANGELOG.md) for what changed.
+
 ### Quick Start
 
 #### 1. Setup Project (one-time)
@@ -113,6 +123,9 @@ Session persistence is native to Claude Code — no plugin required. Auto-compac
 ```
 
 After completion, you'll be prompted to push the branch and create a PR (never done without your permission).
+
+Tasks run on Claude subagents by default. To run them on your ChatGPT plan
+instead, see [Codex Workers](#codex-workers).
 
 ## How It Works
 
@@ -206,8 +219,10 @@ The agent's **filename** (without `.md`) should match its frontmatter `name`. Lo
 **Check what's actually enrolled.** After editing frontmatter, run the discovery script to confirm it took effect. This is the first thing to try when an agent doesn't fire:
 
 ```bash
-$(claude plugin path hcf)/hooks/discover-hooks.sh
+"$(claude plugin list --json | jq -r '.[] | select(.id == "hcf@hcf") | .installPath')/hooks/discover-hooks.sh"
 ```
+
+That finds the installed plugin's folder, and needs `jq`.
 
 ```
 # hook: pre-plan
@@ -263,6 +278,9 @@ shell or in the `env` block of your Claude Code settings:
 export CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=40
 ```
 
+[Codex workers](#codex-workers) have their own limit: `workerMaxParallel`, 4 by
+default.
+
 ### TDD Methodology
 
 Each task follows strict Red → Green → Refactor:
@@ -286,6 +304,10 @@ passes.
 | `testing.md` | Test commands, coverage requirements |
 | `code-standards.md` | Linting, formatting rules |
 | `architecture.md` | Directory structure, patterns |
+| `hcf.json` | Optional, written by you: [plans directory](#plans-directory) and [worker settings](#codex-workers) |
+| `hcf.local.json` | Your own Codex sandbox answer, kept out of git |
+
+`~/.claude/hcf.json` is also optional: worker settings for all your projects.
 
 #### Plans (`.claude/plans/{name}/`, configurable — see [Plans Directory](#plans-directory))
 
@@ -295,6 +317,7 @@ passes.
 | `001-{task}.md` | First task with requirements |
 | `002-{task}.md` | Second task |
 | ... | More tasks |
+| `.codex-runs/` | Prompts and logs, when Codex runs the tasks |
 
 ### Task Format
 
@@ -328,12 +351,19 @@ All skills can be invoked directly with `/skill-name` or triggered automatically
 | `plan-create` | `/plan-create [description]` | Yes — "Build a...", "Let's start building...", "I want an app that...", "Help me implement...", capability lists, etc. | Interactive planning with codebase discovery and grounded clarification |
 | `plan-orchestrate` | `/plan-orchestrate [plan-name]` | Yes — "Run the plan", "Execute", "Start implementation" | Parallel TDD execution |
 
+`/codex-workers` is a command rather than a skill: it opens the pane of running
+[Codex workers](#watching-a-worker).
+
 ### Outputs
 
 | Output | Meaning |
 |--------|---------|
 | `ALL_TASKS_COMPLETE` | Plan finished successfully |
 | `TASKS_BLOCKED: [003, 007]` | Some tasks failed after retries |
+
+A run can also stop with an error and neither output, for example when Codex is
+logged out or hits a usage limit. Nothing is lost: fix the cause and run the plan
+again.
 
 ## Architecture
 
@@ -439,7 +469,7 @@ out of git entirely, add the directory to `.gitignore`:
 To see what a project resolves to:
 
 ```bash
-$(claude plugin path hcf)/hooks/resolve-plans-dir.sh
+"$(claude plugin list --json | jq -r '.[] | select(.id == "hcf@hcf") | .installPath')/hooks/resolve-plans-dir.sh"
 ```
 
 ### Codex Workers
@@ -463,16 +493,38 @@ Install Codex, run `codex login`, then add to `.claude/hcf.json`:
 | `workerEffort` | `"medium"` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` |
 | `workerMaxParallel` | `4` | a whole number from 1 |
 
-To use Codex in all your projects, put the same keys in `~/.claude/hcf.json`. A
-project's own `.claude/hcf.json` wins, key by key, so one project can change just
-its model, or opt out with `"workerEngine": "claude"`. `plansDir` is read only
-from the project.
+`workerModel`, `workerEffort` and `workerMaxParallel` apply only to Codex workers.
 
-The last three apply only to Codex workers. These settings cover the TDD workers
-and nothing else. An invalid or misspelled setting stops
-the run. So does a missing or logged-out Codex: HCF checks before it starts and
-never switches to Claude workers on its own. If Codex hits a usage limit mid-run,
-the run stops without using up a retry; run the plan again to resume.
+An invalid or misspelled setting stops the run. So does a missing or logged-out
+Codex: HCF checks before it starts and never switches to Claude workers on its
+own. If Codex hits a usage limit mid-run, the run stops without using up a retry;
+run the plan again to resume.
+
+A project's own `.claude/agents/tdd-worker.md` is used for Codex workers too, except
+its `model` and `tools`, which apply only to Claude.
+
+#### Use Codex in every project
+
+Put the same settings in `~/.claude/hcf.json`:
+
+```json
+{
+  "workerEngine": "codex"
+}
+```
+
+A project's own `.claude/hcf.json` wins, one key at a time, so a project can
+change just its model and keep the rest. `plansDir` is read only from the project.
+
+#### Keep one project on Claude workers
+
+If Codex is your global default, add this to that project's `.claude/hcf.json`:
+
+```json
+{
+  "workerEngine": "claude"
+}
+```
 
 #### Sandbox
 
@@ -489,8 +541,12 @@ it off for the project and saves your answer in `.claude/hcf.local.json`:
 That file is yours alone. HCF keeps it out of git through `.git/info/exclude`, so
 each teammate is asked separately, and refuses `workerSandbox` in the shared
 `hcf.json`, including `~/.claude/hcf.json`: each project is asked once. Worktrees
-use the main checkout's answer. Set it to
-`"workspace-write"` to turn the sandbox back on.
+use the main checkout's answer. Set it to `"workspace-write"` to turn the sandbox
+back on.
+
+If nobody is there to answer, as in a headless run, the sandbox stays on and
+nothing is saved. Answer the question once before running a project's plans
+unattended.
 
 `"danger-full-access"` removes the sandbox entirely: workers can read, change and
 run anything your user account can.
@@ -506,10 +562,11 @@ wide, and closes when the run finishes. If you close it, it stays closed for tha
 run; reopen it with **View** in the row, or `/codex-workers`. It only reads HCF's
 log files, so it uses no tokens.
 
-To follow a worker from another terminal instead, give the viewer its task file:
+To follow a worker from another terminal instead, give the viewer its task file.
+The run prints this command with the paths filled in:
 
 ```bash
-$(claude plugin path hcf)/hooks/codex-log.sh -f .claude/plans/my-plan/001-task.md
+"$(claude plugin list --json | jq -r '.[] | select(.id == "hcf@hcf") | .installPath')/hooks/codex-log.sh" -f .claude/plans/my-plan/001-task.md
 ```
 
 Leave out `-f` to read a finished one. Install `jq` for readable output. To reopen
@@ -521,6 +578,16 @@ codex resume <session-id>
 ```
 
 Each attempt's prompt and log are kept in `.codex-runs/` inside the plan folder.
+
+#### Troubleshooting
+
+| What you see | What to do |
+|--------------|------------|
+| `the Codex CLI is not installed` | [Install Codex](https://developers.openai.com/codex/cli), or set `"workerEngine": "claude"` |
+| `Codex is not logged in` | Run `codex login` |
+| `model is not supported when using Codex with a ChatGPT account` | Run `codex update`, since newer models need a recent CLI. Otherwise choose another `workerModel` |
+| Tests can't reach Docker, a database or the network | Set `"workerSandbox": "danger-full-access"` in `.claude/hcf.local.json` (see [Sandbox](#sandbox)) |
+| `a worker for 001-task is already running` | A worker outlived an earlier session. Wait for it, or stop the process id shown, then run the plan again |
 
 ## Design Principles
 
@@ -609,7 +676,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release history. New user-visible 
 
 1. Fork the repository
 2. Create a feature branch
-3. Test locally with `--plugin-dir`
+3. Test locally with `--plugin-dir`, and run `./tests/run-tests.sh` and `claude plugin test .`
 4. Add an entry to the `[Unreleased]` section of `CHANGELOG.md` if your change is user-visible
 5. Submit a pull request
 

@@ -4,6 +4,9 @@ All notable changes to HCF are documented here. Format follows [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+- **The docs no longer use `claude plugin path hcf`,** a command that doesn't exist. The README and `/hcf:project-setup` now give commands that find the installed plugin's scripts.
+
 ## [2.7.0] — 2026-12-19
 
 ### Added
